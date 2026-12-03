@@ -1,0 +1,118 @@
+# 🇳🇱 Dutch Life Annuity Pricing
+
+<div align="center">
+
+### Mortality modeling · Lee–Carter projection · Unisex actuarial pricing
+
+**A complete R actuarial study of temporary life annuities for a Dutch 1955 birth cohort.**
+
+<br />
+
+[![R](https://img.shields.io/badge/R-Statistical%20Computing-276DC3?style=for-the-badge&logo=r&logoColor=white)](https://www.r-project.org/)
+[![Actuarial Science](https://img.shields.io/badge/Focus-Life%20Actuarial%20Science-0F766E?style=for-the-badge)](#)
+[![Language](https://img.shields.io/badge/Report-French-7C3AED?style=for-the-badge)](#)
+
+</div>
+
+---
+
+## The question
+
+How should a 30-year temporary life annuity be priced when observed mortality differs by sex, while the portfolio must use one unisex rate?
+
+This project follows a Dutch cohort born in **1955**, entering at age **60 in 2015**. It estimates and projects mortality, calculates discounted expected annuity values, and compares sex-specific prices with two unisex approaches—including a portfolio calibrated to **40% men / 60% women**.
+
+## At a glance
+
+| Measure | Value per €1 annual annuity |
+|:--|--:|
+| Male-specific actuarial value | **€8.3698** |
+| Female-specific actuarial value | **€11.3102** |
+| Unisex, HMD total population | **€10.1708** |
+| Unisex, 40/60 portfolio mix | **€10.1341** |
+
+> The values are reported by the project for a 30-year term and a 1.5% discount rate. They are model outputs, not market quotes.
+
+## What the study does
+
+- Builds Dutch age-year mortality and exposure matrices from Human Mortality Database extracts.
+- Estimates cohort mortality using maximum likelihood and examines historical mortality patterns.
+- Fits a **Lee–Carter** model to project mortality through 2045.
+- Computes 30-year discounted expected annuity values at a 1.5% interest rate.
+- Compares sex-specific pricing, an aggregate-population unisex rate, and a portfolio-weighted unisex rate.
+- Discusses the cross-subsidy implied by a single rate and the project's regulatory context.
+
+### Main takeaway
+
+The female value is about **35% higher** than the male value in this study. The portfolio-weighted unisex estimate (**€10.1341**) sits between the two and is approximately **0.36% below** the aggregate HMD estimate (**€10.1708**). Under the modeled assumptions, a pooled price redistributes cost across groups; the report recommends calibrating the single rate to the actual portfolio mix.
+
+## Project files
+
+| File | Description |
+|:--|:--|
+| `Projet_Actuariat-Vie_Sujet10 (1) (1).Rmd` | Reproducible analysis, code, figures, and narrative |
+| `Rapport_Projet_Actuariat_Sujet10.pdf` | Written report |
+| `presentation.pdf` | Project presentation |
+| `Presentation_Projet_Actuariat_Sujet10.tex` | Presentation source |
+| `Rapport_Projet_Actuariat_Sujet10.tex` | Report source |
+| `references.bib` | Bibliography |
+| `Projet_Actuariat-Vie_Sujet10--1- (1).html` | Rendered HTML analysis |
+
+## Reproduce the analysis
+
+### Requirements
+
+Install R and the packages used by the notebook:
+
+```r
+install.packages(c(
+  "demography",
+  "StMoMo",
+  "forecast",
+  "lifecontingencies",
+  "knitr",
+  "rmarkdown"
+))
+```
+
+The analysis expects the Human Mortality Database **Mx_1x1.txt** and **Exposures_1x1.txt** extracts in the working directory. Obtain the appropriate Netherlands data through HMD access, observe its terms, and place both files next to the R Markdown source. The source refers to these filenames directly.
+
+Render from R:
+
+```r
+rmarkdown::render("Projet_Actuariat-Vie_Sujet10 (1) (1).Rmd")
+```
+
+The source document is in French; the rendered HTML and PDF files are included for convenient review. HMD source data are not bundled in this repository.
+
+## Method in one equation
+
+For annual payment (k), the expected present value is computed from the discount factor and projected survival probability:
+
+$$
+\operatorname{VAP}=\sum_{k=1}^{30}v^k\,{}_kp_{60},\qquad v=(1+0.015)^{-1}.
+$$
+
+For the portfolio-weighted unisex survival curve, the study combines group survival probabilities using the assumed composition:
+
+$$
+{}_kp_{60}^{\mathrm{mix}}=0.40\,{}_kp_{60}^{H}+0.60\,{}_kp_{60}^{F}.
+$$
+
+## Authors
+
+**Eya Douiri · Eya Jmaa · Nagham El Askri · Mohamed Hedi Yedes**  
+Actuariat Vie · Esprit & Le Mans · Academic year 2025–2026
+
+## References
+
+- Human Mortality Database — [mortality.org](https://www.mortality.org/)
+- Villegas, Kaishev & Millossovich (2018), *StMoMo: An R Package for Stochastic Mortality Modelling*, [Journal of Statistical Software, 84(3)](https://doi.org/10.18637/jss.v084.i03)
+
+---
+
+<div align="center">
+
+*Academic actuarial project · Mortality modeling and life annuity valuation*
+
+</div>

@@ -1,0 +1,640 @@
+\documentclass[aspectratio=169, 11pt]{beamer}
+
+\usetheme{default}
+\usecolortheme{default}
+\usefonttheme{professionalfonts}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+\setbeamertemplate{subsection in toc}[subsections numbered]
+% ---- COULEURS ---------------------------------------------
+\definecolor{mainBlue}{RGB}{30,80,150}
+\definecolor{accentGold}{RGB}{180,130,0}
+\definecolor{lightBg}{RGB}{248,249,251}
+\definecolor{textGray}{RGB}{90,90,100}
+\definecolor{softRed}{RGB}{160,40,40}
+\definecolor{lineGray}{RGB}{210,210,215}
+
+% ---- BEAMER COLORS ----------------------------------------
+\setbeamercolor{frametitle}{bg=white, fg=mainBlue}
+\setbeamercolor{structure}{fg=mainBlue}
+\setbeamercolor{normal text}{fg=black!82}
+\setbeamercolor{alerted text}{fg=softRed}
+\setbeamercolor{block title}{bg=mainBlue, fg=white}
+\setbeamercolor{block body}{bg=lightBg, fg=black!82}
+\setbeamercolor{block title alerted}{bg=softRed, fg=white}
+\setbeamercolor{block body alerted}{bg=softRed!8, fg=black!82}
+\setbeamercolor{block title example}{bg=accentGold, fg=white}
+\setbeamercolor{block body example}{bg=accentGold!10, fg=black!82}
+
+% ---- FRAMETITLE -------------------------------------------
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.2em,dp=0.4em,leftskip=1.2em]{frametitle}
+    {\bfseries\normalsize\color{mainBlue}\insertframetitle}
+    \ifx\insertframesubtitle\empty\else
+      \hspace{0.5em}{\small\color{textGray} --- \insertframesubtitle}
+    \fi
+  \end{beamercolorbox}
+  \begin{beamercolorbox}[wd=\paperwidth,ht=0.25pt,dp=0pt]{}
+    \textcolor{lineGray}{\rule{\paperwidth}{0.25pt}}
+  \end{beamercolorbox}
+}
+
+
+\setbeamertemplate{title page}{%
+  \begin{tikzpicture}[remember picture, overlay]
+    \fill[white] (current page.south west) rectangle (current page.north east);
+    \fill[mainBlue]
+          (current page.south west)
+          rectangle
+          ([xshift=0.38\paperwidth]current page.north west);
+    \fill[accentGold]
+          ([xshift=0.38\paperwidth]current page.south west)
+          rectangle
+          ([xshift=0.385\paperwidth]current page.north west);
+  \end{tikzpicture}
+  \begin{columns}[c]
+  \begin{column}{0.36\textwidth}
+    \centering
+    \vspace{1.2cm}
+    {\small\bfseries\color{white} Actuariat Vie\\[0.2em]Sujet 10\par}
+    \vspace{0.5cm}
+    {\tiny\color{white!70}
+      N. ElAskri\\
+      M.H. Yedes\\
+      E. Jmaa\\
+      E. Douiri\par}
+    \vspace{0.4cm}
+    {\tiny\color{accentGold!80}Juin 2026\par}
+  \end{column}
+  \begin{column}{0.58\textwidth}
+    \vspace{1.0cm}
+    {\large\bfseries\color{mainBlue}
+      Prix de rentes viag\`eres\\
+      genr\'ees et unisexe\par}
+    \vspace{0.35cm}
+    
+    {\small\color{textGray}
+      Double dipl\^ome Esprit Ing\'enieurs\\
+      \& Master Actuariat Le Mans\par}
+    
+    \vspace{0.35cm}
+    \textcolor{lineGray}{\rule{0.85\textwidth}{0.4pt}}
+    
+    \vspace{0.25cm}
+    {\footnotesize\color{textGray}
+      Mortalit\'e --- Projection --- Tarification\par}
+    
+    \vspace{0.5cm}
+    
+    {\small\bfseries\color{mainBlue}
+      Vid\'eo de pr\'esentation (15 min)\par}
+    
+    \vspace{0.15cm}
+    
+    {\footnotesize
+      \href{https://drive.google.com/file/d/1Tj2va_8-oonGTZQ3UKDjHqhwcxTfdl40/view?usp=sharing}
+      {\color{accentGold}Cliquez ici pour acc\'eder \`a la vid\'eo}
+      \par}
+      
+  \end{column}
+  \end{columns}
+}
+
+% ---- ITEMS ------------------------------------------------
+\setbeamertemplate{itemize item}{\color{mainBlue}\small$\blacktriangleright$}
+\setbeamertemplate{itemize subitem}{\color{accentGold}\small$\bullet$}
+
+% ---- PAQUETS ----------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{hyperref}
+\usetikzlibrary{calc,positioning,overlay-beamer-styles}
+\usepackage{eurosym}
+\usepackage{array}
+\usepackage{colortbl}
+\usetikzlibrary{positioning}
+
+\title{}
+\author{}
+\institute{}
+\date{}
+
+%============================================================
+\begin{document}
+%============================================================
+
+\begin{frame}[plain]
+\titlepage
+\end{frame}
+
+\begin{frame}{Sommaire}
+\tableofcontents
+\end{frame}
+
+%============================================================
+\section{Introduction}
+%============================================================
+
+\begin{frame}{Introduction}
+\begin{columns}[T]
+\begin{column}{0.52\textwidth}
+  {\large\bfseries\color{mainBlue}
+    Prix de rentes viag\`eres genr\'ees et unisexe}
+  \vspace{0.2cm}
+
+  {\small\color{textGray}
+    \'Etude actuarielle sur la mortalit\'e et la tarification des rentes viag\`eres}
+  \vspace{0.4cm}
+
+  \textbf{Objectif :}
+  \begin{itemize}
+    \item Estimer la mortalit\'e d'une cohorte (1955)
+    \item Projeter les taux de mortalit\'e
+    \item Comparer tarification genr\'ee vs unisexe
+  \end{itemize}
+  \vspace{0.4cm}
+
+  \textbf{Donn\'ees :} Human Mortality Database (HMD)\\[0.2cm]
+  \textbf{Mod\`ele :} StMoMo (R)
+\end{column}
+\begin{column}{0.42\textwidth}
+
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Portefeuille \& Contexte}
+\begin{columns}[T]
+\begin{column}{0.45\textwidth}
+  \textbf{Portefeuille \'etudi\'e :}
+  \begin{itemize}
+    \item 60\,\% femmes n\'ees en 1955
+    \item 40\,\% hommes n\'es en 1955
+  \end{itemize}
+  \vspace{0.4cm}
+
+  \textbf{Contrat :}
+  \begin{itemize}
+    \item Rente viag\`ere temporaire (2015 $\to$ 2045)
+    \item Taux technique : $i = 1{,}5\,\%$
+    \item Rente : $1$\,\euro{} / an
+  \end{itemize}
+  \vspace{0.4cm}
+
+  \textbf{Donn\'ees :}
+  \begin{itemize}
+    \item Human Mortality Database (HMD)
+    \item Pays-Bas --- 1850--2023
+  \end{itemize}
+\end{column}
+\begin{column}{0.48\textwidth}
+  \vspace{0.3cm}
+\end{column}
+\end{columns}
+\end{frame}
+
+%============================================================
+\section{Q1 --- Donn\'ees HMD}
+%============================================================
+
+\begin{frame}{T\'el\'echargement des donn\'ees}
+\textbf{Informations g\'en\'erales}
+\begin{itemize}
+    \item Ann\'ees : 1850 -- 2023
+    \item \^Ages : 0 -- 109
+\end{itemize}
+\vspace{0.4cm}
+
+\textbf{Fichiers utilis\'es}
+\begin{itemize}
+    \item \texttt{Mx\_1x1.txt} : taux de mortalit\'e centraux $\mu_{x,t}$
+    \item \texttt{Exposures\_1x1.txt} : expositions au risque $E_{x,t}$
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Structure des donn\'ees}
+\textbf{Objets d\'emographiques (\texttt{demogdata})}
+\vspace{0.3cm}
+\begin{itemize}
+    \item Series : \texttt{male} / \texttt{female} / \texttt{total}
+    \item Years : 1850 -- 2023
+    \item Ages : 0 -- 109
+\end{itemize}
+\vspace{0.5cm}
+
+\textbf{Cohorte \'etudi\'ee}
+\begin{itemize}
+    \item N\'ee en 1955 --- ann\'ee $= 1955 + \text{\^age}$
+    \item Observation : \^ages 60--68, ann\'ees 2015--2023
+\end{itemize}
+\end{frame}
+
+%============================================================
+\section{Q2 --- Estimation par maximum de vraisemblance}
+%============================================================
+
+\begin{frame}{Mod\`ele log-Poisson \& Intervalle de confiance}
+\textbf{Mod\`ele log-Poisson (Brouhns et al., 2002)}
+\vspace{0.3cm}
+\[
+D_{x,t} \sim \mathcal{P}(E_{x,t} \cdot \mu_{x,t})
+\qquad\qquad
+\hat{\mu}_{x,t} = \frac{D_{x,t}}{E_{x,t}}
+\]
+\vspace{0.4cm}
+
+\textbf{Variance}
+\[
+\mathrm{Var}(\hat{\mu}_{x,t}) \approx \frac{\mu_{x,t}}{E_{x,t}}
+\]
+\vspace{0.2cm}
+
+\textbf{Intervalle de confiance 95\,\%}
+\[
+IC_{95\%} = \hat{\mu}_{x,t} \pm 1{,}96\,\sqrt{\frac{\hat{\mu}_{x,t}}{E_{x,t}}}
+\]
+\end{frame}
+
+\begin{frame}{R\'esultats MV --- Cohorte 1955}
+\begin{columns}[T]
+\begin{column}{0.30\textwidth}
+\textbf{Hommes}\\[0.25cm]
+\begin{tabular}{cc}
+\toprule
+\^Age & $\hat{\mu}$ \\
+\midrule
+60 & 0.00739 \\
+61 & 0.00798 \\
+62 & 0.00846 \\
+63 & 0.00941 \\
+64 & 0.01007 \\
+65 & 0.01137 \\
+66 & 0.01260 \\
+67 & 0.01380 \\
+\bottomrule
+\end{tabular}
+\end{column}
+\begin{column}{0.30\textwidth}
+\textbf{Femmes}\\[0.25cm]
+\begin{tabular}{cc}
+\toprule
+\^Age & $\hat{\mu}$ \\
+\midrule
+60 & 0.00540 \\
+61 & 0.00564 \\
+62 & 0.00646 \\
+63 & 0.00670 \\
+64 & 0.00718 \\
+65 & 0.00772 \\
+66 & 0.00908 \\
+67 & 0.01001 \\
+\bottomrule
+\end{tabular}
+\end{column}
+\begin{column}{0.34\textwidth}
+\vspace{0.2cm}
+\begin{block}{Observation cl\'e}
+$\hat\mu_H > \hat\mu_F$ \`a tout \^age
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Log des taux de mortalit\'e --- Cohorte 1955}
+\begin{columns}[T]
+\begin{column}{0.30\textwidth}
+\vspace{0.5cm}
+\begin{itemize}
+    \item Log des taux de mortalit\'e
+    \item Hommes vs Femmes
+    \item IC 95\,\%
+    \item Cohorte 1955 (2015--2023)
+\end{itemize}
+\end{column}
+\begin{column}{0.65\textwidth}
+\begin{center}
+\begin{center}
+\fbox{
+  \includegraphics[width=0.92\textwidth]{extracted_graphs/img_001.png}
+}
+\end{center}
+\end{center}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Interpr\'etation des r\'esultats}
+\begin{itemize}
+    \item \textbf{Croissance exponentielle} --- loi de Gompertz :
+          $\log\mu \approx a + b \cdot x$
+    \vspace{0.4cm}
+    \item \textbf{Hommes $>$ Femmes} en mortalit\'e \`a tout \^age
+    \vspace{0.4cm}
+    \item \textbf{Incertitude augmente avec l'\^age} ---
+          $\mathrm{Var}(\hat\mu) = \mu/E$ cro\^it quand $E$ diminue
+\end{itemize}
+\end{frame}
+
+%============================================================
+\section{Q3 --- Log-taux historiques}
+%============================================================
+
+\begin{frame}{Q3 --- Diagonale cohorte}
+\framesubtitle{Historique HMD vs Estimation MV}
+\begin{columns}[T]
+\begin{column}{0.46\textwidth}
+\begin{block}{Principe}
+Pour la cohorte n\'ee en 1955 :
+\[\text{Ann\'ee} = 1955 + \text{\^Age}\]
+On extrait $\log(D/E)$ sur cette diagonale.
+\end{block}
+\vspace{0.3cm}
+\begin{exampleblock}{R\'esultat attendu}
+\centering
+Superposition parfaite sur 60--68 ans\\[0.2em]
+$\Rightarrow$ Coh\'erence valid\'ee
+\end{exampleblock}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{center}
+\includegraphics[width=\textwidth]{extracted_graphs/img_002.png}
+\end{center}
+{\small\color{textGray}Ligne verte = 2015 (d\'ebut contrat).}
+\end{column}
+\end{columns}
+\end{frame}
+
+%============================================================
+\section{Q4 --- Projection Lee-Carter}
+%============================================================
+
+\begin{frame}{Q4 --- Mod\`ele de Lee-Carter}
+\[\log(\mu_{x,t}) = \alpha_x + \beta_x\,\kappa_t + \varepsilon_{x,t}\]
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{Param\`etres}
+\begin{tabular}{@{}cl}
+$\alpha_x$ & profil moyen par \^age \\
+$\beta_x$  & sensibilit\'e \`a l'indice \\
+$\kappa_t$ & indice de tendance temporelle \\
+\end{tabular}
+\end{block}
+\vspace{0.3cm}
+\begin{block}{Projection --- marche al\'eatoire}
+\[\hat\kappa_{t+h} = \hat\kappa_n + h\cdot\hat{d}\]
+\end{block}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{exampleblock}{Calibration 1970--2020}
+\centering\smallskip
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{lcc}
+\toprule
+ & \textbf{H} & \textbf{F} \\
+\midrule
+$\hat{d}$ & $-1{,}757$ & $-1{,}482$ \\
+\bottomrule
+\end{tabular}
+\end{exampleblock}
+\vspace{0.3cm}
+\begin{alertblock}{Interpr\'etation}
+\centering
+$\hat{d} < 0$ $\Rightarrow$ mortalit\'e en baisse\\
+= long\'evit\'e croissante
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Q4 --- Param\`etres et projection de $\kappa_t$}
+\begin{center}
+\includegraphics[width=0.86\textwidth]{extracted_graphs/img_003}
+\end{center}
+{\small\color{textGray}
+$\alpha_x$, $\beta_x$ et $\kappa_t$ projet\'e avec IC 95\,\% --- Hommes.}
+\end{frame}
+
+\begin{frame}{Q4 --- Log-taux projet\'es 2021--2045}
+\begin{center}
+\includegraphics[width=0.86\textwidth]{extracted_graphs/img_004}
+\end{center}
+{\small\color{textGray}
+Taux projet\'es aux \^ages 60, 70, 80 --- H (gauche) et F (droite).}
+\end{frame}
+
+%============================================================
+\section{Q5 --- Trajectoire cohorte 1955}
+%============================================================
+
+\begin{frame}{Q5 --- Trajectoire historique depuis 2005}
+\begin{center}
+\includegraphics[width=0.86\textwidth]{extracted_graphs/img_005}
+\end{center}
+{\small\color{textGray}
+Log-taux \`a partir de l'\^age 50 --- H (bleu), F (rouge).
+Ligne pointill\'ee = 2015, \^age 60, d\'ebut du contrat.}
+\end{frame}
+
+%============================================================
+\section{Q6 --- Calcul de la VAP}
+%============================================================
+
+\begin{frame}{Q6 --- Valeur Actuelle Probable}
+\begin{block}{Rente viag\`ere temporaire --- 30 ans}
+\[\text{VAP} = \sum_{k=1}^{30} v^k \cdot {}_k p_{60}^{(t)},\qquad v = \frac{1}{1{,}015}\]
+\end{block}
+\vspace{0.2cm}
+\begin{columns}[T]
+\begin{column}{0.46\textwidth}
+\begin{block}{Conversion $\mu \to q$}
+\[q_{x,t} \approx 1 - e^{-\hat\mu_{x,t}}\]
+\[{}_k p_{60} = \prod_{j=0}^{k-1}(1 - q_{60+j})\]
+\end{block}
+\end{column}
+\begin{column}{0.46\textwidth}
+\centering\vspace{0.3cm}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{lc}
+\toprule
+\textbf{Genre} & \textbf{VAP} \\
+\midrule
+Homme & 8{,}37\,\euro{} \\
+Femme & 11{,}31\,\euro{} \\
+\midrule
+\textbf{\'Ecart} & \textbf{+35\,\%} \\
+\bottomrule
+\end{tabular}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Q6 --- Probabilit\'es de survie et contribution de VAP}
+\begin{center}
+\includegraphics[width=0.86\textwidth]{extracted_graphs/img_006}
+\end{center}
+{\small\color{textGray}
+${}_k p_{60}$ (gauche) et contributions $v^k \cdot {}_k p_{60}$ (droite).}
+\end{frame}
+
+%============================================================
+\section{Q7 \& Q8 --- Tarification unisexe}
+%============================================================
+
+\begin{frame}{Q7 --- Interdiction de la diff\'erenciation par genre}
+\begin{alertblock}{\centering Arr\^et Test-Achats --- CJUE, 1\textsuperscript{er} mars 2011}
+\centering\medskip
+Depuis le \textbf{21 d\'ecembre 2012}, diff\'erencier les primes
+selon le genre est \textbf{interdit dans l'UE}.
+\medskip
+\end{alertblock}
+\vspace{0.3cm}
+\begin{columns}[T]
+\begin{column}{0.46\textwidth}
+\begin{block}{M\'ethode 1 --- S\'erie Total HMD}
+\centering\medskip
+Taux de la population totale
+\[\text{VAP}_{\text{Total}} = 10{,}17\;\euro{}\]
+{\small Ne refl\`ete pas la composition 40H/60F}
+\medskip
+\end{block}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{exampleblock}{M\'ethode 2 --- Pond\'eration (Q8)}
+\centering\medskip
+\[{}_kp^{\text{uni}} = 0{,}4\cdot{}_kp^H + 0{,}6\cdot{}_kp^F\]
+\[\text{VAP}_{\text{pond\'er\'ee}} = \mathbf{10{,}13\;\euro{}}\]
+{\small Refl\`ete la vraie composition}
+\medskip
+\end{exampleblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Q8 --- Transfert de risque inter-genre}
+\centering\vspace{0.2cm}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{lccc}
+\toprule
+ & \textbf{Homme} & \textbf{Femme} & \textbf{Unisexe} \\
+\midrule
+Co\^ut r\'eel     & 8{,}37\,\euro{} & 11{,}31\,\euro{} & --- \\
+Prime unisexe  & \multicolumn{2}{c}{10{,}13\,\euro{}} & 10{,}13\,\euro{} \\
+\'Ecart         & \textbf{+21{,}1\,\%} & \textbf{$-$10{,}4\,\%} & 0 \\
+\bottomrule
+\end{tabular}
+\vspace{0.4cm}
+\begin{columns}[T]
+\begin{column}{0.46\textwidth}
+\begin{alertblock}{\centering Hommes}
+\centering
+Paient +21\,\% $\to$ subventionnent les femmes
+\end{alertblock}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{block}{\centering Femmes}
+\centering
+Paient $-$10\,\% $\to$ b\'en\'eficient de la mutualisation
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Q8 --- Comparaison des m\'ethodes}
+\begin{center}
+\includegraphics[width=0.80\textwidth]{extracted_graphs/img_007}
+\end{center}
+{\small\color{textGray}
+H genr\'e (bleu), F genr\'ee (rouge), Unisexe Total (gris), Unisexe Pond\'er\'e (violet).}
+\end{frame}
+
+\begin{frame}{Q8 --- Contributions actualis\'ees}
+\begin{center}
+\includegraphics[width=0.82\textwidth]{extracted_graphs/img_008}
+\end{center}
+{\small\color{textGray}
+\'Ecart de seulement \textbf{0{,}4\,\%} entre les deux approches unisexes.}
+\end{frame}
+
+%============================================================
+\section{Conclusion}
+%============================================================
+
+\begin{frame}{Synth\`ese des r\'esultats}
+\centering\vspace{0.2cm}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{lc}
+\toprule
+\textbf{M\'ethode} & \textbf{VAP} \\
+\midrule
+Genr\'ee --- Homme & 8{,}37\,\euro{} \\
+Genr\'ee --- Femme & 11{,}31\,\euro{} \\
+Unisexe --- Total HMD & 10{,}17\,\euro{} \\
+\textbf{Unisexe --- Pond\'er\'ee 40H/60F} & \textbf{10{,}13\,\euro{}} \\
+\bottomrule
+\end{tabular}
+\vspace{0.4cm}
+\begin{block}{\centering Prime recommand\'ee}
+\centering\large\medskip
+\textbf{10{,}13\,\euro{} par euro de rente annuelle}
+\medskip
+\end{block}
+\end{frame}
+
+\begin{frame}{Conclusion}
+\begin{columns}[T]
+\begin{column}{0.50\textwidth}
+\begin{block}{Ce que ce projet a montr\'e}
+\begin{enumerate}
+  \item Estimateur MV : simple et coh\'erent
+  \item Lee-Carter : $\hat{d} < 0$ = long\'evit\'e croissante
+  \item \'Ecart genr\'e de \textbf{35\,\%} justifi\'e actuariellement
+  \item Les deux m\'ethodes unisexes convergent \`a \textbf{0{,}4\,\%}
+\end{enumerate}
+\end{block}
+\end{column}
+
+\end{columns}
+\end{frame}
+
+
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  \fill[white] (current page.south west) rectangle (current page.north east);
+  \fill[mainBlue]
+        (current page.south west)
+        rectangle
+        ([xshift=0.38\paperwidth]current page.north west);
+  \fill[accentGold]
+        ([xshift=0.38\paperwidth]current page.south west)
+        rectangle
+        ([xshift=0.385\paperwidth]current page.north west);
+\end{tikzpicture}
+\begin{columns}[c]
+\begin{column}{0.36\textwidth}
+  \centering
+  {\LARGE\bfseries\color{white} Merci}\\[0.4cm]
+  {\large\color{accentGold} Questions ?}
+\end{column}
+\begin{column}{0.58\textwidth}
+  \centering\vspace{0.5cm}
+  {\small\color{mainBlue}
+    N. ElAskri \quad\textcolor{accentGold}{|}\quad
+    M.H. Yedes}\\[0.2cm]
+  {\small\color{mainBlue}
+    E. Jmaa \quad\textcolor{accentGold}{|}\quad
+    E. Douiri}\\[0.4cm]
+  {\footnotesize\color{textGray}
+    Double dipl\^ome Esprit Ing\'enieurs\\
+    \& Master Actuariat Le Mans --- Juin 2026}
+\end{column}
+\end{columns}
+\end{frame}
+
+\end{document}

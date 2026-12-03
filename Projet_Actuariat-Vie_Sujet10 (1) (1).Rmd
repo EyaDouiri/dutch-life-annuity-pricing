@@ -1,0 +1,773 @@
+---
+title: "Projet Actuariat Vie — Sujet 10"
+subtitle: "Prix de rentes viagères genrés et unisexe"
+author: "Eya Douiri, Eya Jmaa, Nagham El Askri & Mohamed Hedi Yedes"
+date: "Année 2025-2026 | Esprit & Le Mans"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: false
+    theme: flatly
+    highlight: tango
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE,
+                      fig.width = 9, fig.height = 5)
+```
+
+---
+
+# Introduction
+
+Ce projet porte sur l'estimation de la mortalité d'une cohorte d'assurés **néerlandais** afin
+de calculer la **valeur actuelle probable (VAP)** d'un produit de rente viagère temporaire.
+
+---
+
+## Question 1 — Téléchargement des données HMD
+
+```{r q1-chargement, message=FALSE, warning=FALSE}
+library(demography)
+library(StMoMo)
+library(forecast)
+library(lifecontingencies)
+
+# ------------------------------------------------------------------
+
+mx   <- read.table("Mx_1x1.txt",
+                   header = TRUE, stringsAsFactors = FALSE, skip = 2,
+                   na.strings = ".")
+expo <- read.table("Exposures_1x1.txt",
+                   header = TRUE, stringsAsFactors = FALSE, skip = 2,
+                   na.strings = ".")
+
+mx   <- mx[mx$Age != "110+", ]
+expo <- expo[expo$Age != "110+", ]
+mx$Age   <- as.integer(mx$Age)
+expo$Age <- as.integer(expo$Age)
+
+if ("OpenInterval" %in% names(mx))   mx$OpenInterval   <- NULL
+if ("OpenInterval" %in% names(expo)) expo$OpenInterval <- NULL
+
+mx[mx == "."]   <- NA
+expo[expo == "."] <- NA
+
+for (col in c("Male", "Female", "Total")) {
+  mx[, col]   <- as.numeric(mx[, col])
+  expo[, col] <- as.numeric(expo[, col])
+}
+
+ages  <- sort(unique(mx$Age))
+years <- sort(unique(mx$Year))
+
+cat("Années disponibles :", min(years), "—", max(years), "\n")
+cat("Âges disponibles   : 0 —", max(ages), "\n")
+cat("Nombre de lignes   :", nrow(mx), "\n")
+head(mx[, c("Year","Age","Male","Female","Total")])
+```
+
+```{r q1-demogdata}
+
+mat_mx_m  <- xtabs(mx$Male   ~ mx$Age + mx$Year)
+mat_mx_f  <- xtabs(mx$Female ~ mx$Age + mx$Year)
+mat_mx_t  <- xtabs(mx$Total  ~ mx$Age + mx$Year)
+mat_ex_m  <- xtabs(expo$Male   ~ expo$Age + expo$Year)
+mat_ex_f  <- xtabs(expo$Female ~ expo$Age + expo$Year)
+mat_ex_t  <- xtabs(expo$Total  ~ expo$Age + expo$Year)
+
+nld_male <- demogdata(
+  data = mat_mx_m, pop = mat_ex_m,
+  ages = ages, years = years,
+  type = "mortality", label = "Pays-Bas", name = "male")
+nld_male$lambda <- 0
+
+nld_female <- demogdata(
+  data = mat_mx_f, pop = mat_ex_f,
+  ages = ages, years = years,
+  type = "mortality", label = "Pays-Bas", name = "female")
+nld_female$lambda <- 0
+
+nld_total <- demogdata(
+  data = mat_mx_t, pop = mat_ex_t,
+  ages = ages, years = years,
+  type = "mortality", label = "Pays-Bas", name = "total")
+nld_total$lambda <- 0
+
+print(nld_male)
+```
+
+---
+
+## Question 2 — Estimation des taux de mortalité (MV)
+
+La cohorte née en **1955** atteint l'âge **60 ans en 2015** et l'âge **90 ans en 2045**.
+On suit donc cette cohorte : à l'âge $x$, l'année calendaire est $1955 + x$.
+
+La **procédure du cours (chapitre 2)** repose sur le modèle **log-Poisson** :
+
+$$D_{x,t} \sim \mathcal{P}(E_{x,t} \cdot \mu_{x,t})$$
+
+L'estimateur de **maximum de vraisemblance** du taux de mortalité central est :
+
+$$\hat{\mu}_{x,t} = \frac{D_{x,t}}{E_{x,t}}$$
+
+où $D_{x,t}$ est le nombre de décès observés et $E_{x,t}$ l'exposition au risque (individus-années).
+
+L'**intervalle de confiance asymptotique à 95%** découle de l'approximation Poisson
+(variance de $\hat{\mu}$ ≈ $\mu / E$) :
+
+$$IC_{95\%} : \hat{\mu}_{x,t} \pm 1{,}96 \sqrt{\frac{\hat{\mu}_{x,t}}{E_{x,t}}}$$
+
+```{r q2-mv-cohorte}
+# ================================================================
+
+birth_year  <- 1955
+ages_cohort <- 60:90     
+
+mat_mu_m  <- nld_male$rate$male
+mat_ex_m  <- nld_male$pop$male
+mat_mu_f  <- nld_female$rate$female
+mat_ex_f  <- nld_female$pop$female
+
+mv_cohort <- function(mat_mu, mat_ex, birth_yr, ages_sel) {
+  
+  res <- data.frame(age = ages_sel,
+                    mu_hat = NA_real_,
+                    Dxt    = NA_real_,
+                    Ext    = NA_real_,
+                    ic_lo  = NA_real_,
+                    ic_hi  = NA_real_)
+  
+  for (i in seq_along(ages_sel)) {
+    x   <- ages_sel[i]
+    yr  <- birth_yr + x          
+    a_c <- as.character(x)
+    y_c <- as.character(yr)
+    
+    if (!(a_c %in% rownames(mat_mu)) || !(y_c %in% colnames(mat_mu))) next
+    
+    mu_xt <- mat_mu[a_c, y_c] 
+    ex_xt <- mat_ex[a_c, y_c]    
+    
+    if (is.na(mu_xt) || is.na(ex_xt) || ex_xt <= 0) next
+    
+    d_xt <- mu_xt * ex_xt
+    
+    mu_hat <- d_xt / ex_xt
+    se     <- sqrt(mu_hat / ex_xt)
+    
+    res$mu_hat[i] <- mu_hat
+    res$Dxt[i]    <- d_xt
+    res$Ext[i]    <- ex_xt
+    res$ic_lo[i]  <- pmax(mu_hat - 1.96 * se, 1e-8)
+    res$ic_hi[i]  <- mu_hat + 1.96 * se
+  }
+  res
+}
+
+mv_m <- mv_cohort(mat_mu_m, mat_ex_m, birth_year, ages_cohort)
+mv_f <- mv_cohort(mat_mu_f, mat_ex_f, birth_year, ages_cohort)
+
+cat("=== Estimations MV — Hommes (cohorte 1955) ===\n")
+print(head(mv_m[!is.na(mv_m$mu_hat), c("age","mu_hat","Dxt","Ext","ic_lo","ic_hi")], 8))
+
+cat("\n=== Estimations MV — Femmes (cohorte 1955) ===\n")
+print(head(mv_f[!is.na(mv_f$mu_hat), c("age","mu_hat","Dxt","Ext","ic_lo","ic_hi")], 8))
+```
+
+```{r q2-graphique-mv}
+
+par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
+
+ages_ok_m <- mv_m$age[!is.na(mv_m$mu_hat)]
+mu_m_ok   <- mv_m$mu_hat[!is.na(mv_m$mu_hat)]
+lo_m_ok   <- mv_m$ic_lo[!is.na(mv_m$mu_hat)]
+hi_m_ok   <- mv_m$ic_hi[!is.na(mv_m$mu_hat)]
+
+plot(ages_ok_m, log(mu_m_ok),
+     type = "l", col = "steelblue", lwd = 2,
+     ylim = range(log(c(lo_m_ok, hi_m_ok)), na.rm = TRUE),
+     main = "Hommes — Cohorte 1955\n(MV : log µ̂ avec IC 95%)",
+     xlab = "Âge (année = 1955 + âge)", ylab = "Log taux de mortalité")
+lines(ages_ok_m, log(lo_m_ok), col = "steelblue", lty = 2, lwd = 1.5)
+lines(ages_ok_m, log(hi_m_ok), col = "steelblue", lty = 2, lwd = 1.5)
+polygon(c(ages_ok_m, rev(ages_ok_m)),
+        c(log(lo_m_ok), rev(log(hi_m_ok))),
+        col = adjustcolor("steelblue", alpha.f = 0.15), border = NA)
+legend("topleft", legend = c("µ̂ (MV)", "IC 95%"),
+       col = "steelblue", lty = c(1, 2), lwd = 2, bty = "n")
+
+ages_ok_f <- mv_f$age[!is.na(mv_f$mu_hat)]
+mu_f_ok   <- mv_f$mu_hat[!is.na(mv_f$mu_hat)]
+lo_f_ok   <- mv_f$ic_lo[!is.na(mv_f$mu_hat)]
+hi_f_ok   <- mv_f$ic_hi[!is.na(mv_f$mu_hat)]
+
+plot(ages_ok_f, log(mu_f_ok),
+     type = "l", col = "tomato", lwd = 2,
+     ylim = range(log(c(lo_f_ok, hi_f_ok)), na.rm = TRUE),
+     main = "Femmes — Cohorte 1955\n(MV : log µ̂ avec IC 95%)",
+     xlab = "Âge (année = 1955 + âge)", ylab = "Log taux de mortalité")
+lines(ages_ok_f, log(lo_f_ok), col = "tomato", lty = 2, lwd = 1.5)
+lines(ages_ok_f, log(hi_f_ok), col = "tomato", lty = 2, lwd = 1.5)
+polygon(c(ages_ok_f, rev(ages_ok_f)),
+        c(log(lo_f_ok), rev(log(hi_f_ok))),
+        col = adjustcolor("tomato", alpha.f = 0.15), border = NA)
+legend("topleft", legend = c("µ̂ (MV)", "IC 95%"),
+       col = "tomato", lty = c(1, 2), lwd = 2, bty = "n")
+```
+
+**Interprétation :**
+
+* L’estimateur MV est sans biais dans le modèle log-Poisson.
+* La mortalité augmente avec l’âge selon la loi de Gompertz.
+* Les hommes ont une mortalité plus élevée que les femmes.
+* Les intervalles de confiance sont plus larges aux grands âges à cause de la baisse des effectifs.
+
+---
+
+## Question 3 — Historique et comparaison (extractCohort)
+
+
+```{r q3-stmomo-fit-avant}
+
+ages_fit  <- 0:90
+years_fit <- 1970:min(max(years), 2020)
+
+get_Dxt_Ext <- function(mx_df, expo_df, sex_col, ages_sel, years_sel) {
+  sub_mx   <- subset(mx_df,   Age %in% ages_sel & Year %in% years_sel)
+  sub_expo <- subset(expo_df, Age %in% ages_sel & Year %in% years_sel)
+  
+  Dxt <- xtabs(sub_mx[, sex_col] * sub_expo[, sex_col] ~ sub_mx$Age + sub_mx$Year)
+  Ext <- xtabs(sub_expo[, sex_col] ~ sub_expo$Age + sub_expo$Year)
+  list(Dxt = Dxt, Ext = Ext)
+}
+
+dat_m <- get_Dxt_Ext(mx, expo, "Male",   ages_fit, years_fit)
+dat_f <- get_Dxt_Ext(mx, expo, "Female", ages_fit, years_fit)
+dat_t <- get_Dxt_Ext(mx, expo, "Total",  ages_fit, years_fit)
+
+LC    <- lc()
+fit_m <- fit(LC, Dxt = dat_m$Dxt, Ext = dat_m$Ext,
+             ages = ages_fit, years = years_fit, ages.fit = ages_fit)
+fit_f <- fit(LC, Dxt = dat_f$Dxt, Ext = dat_f$Ext,
+             ages = ages_fit, years = years_fit, ages.fit = ages_fit)
+fit_t <- fit(LC, Dxt = dat_t$Dxt, Ext = dat_t$Ext,
+             ages = ages_fit, years = years_fit, ages.fit = ages_fit)
+
+cat("Modèle Lee-Carter ajusté (hommes, femmes, total)\n")
+cat("Âges :", min(ages_fit), "—", max(ages_fit),
+    "| Années :", min(years_fit), "—", max(years_fit), "\n")
+```
+
+```{r}
+
+cohort_1955 <- 1955
+
+get_lmu_cohort <- function(fit_obj, birth_yr) {
+  ages_f  <- fit_obj$ages
+  years_f <- fit_obj$years
+  
+  result <- c()
+  noms   <- c()
+  
+  for (x in ages_f) {
+    yr <- birth_yr + x
+    if (yr %in% years_f) {
+      d <- fit_obj$Dxt[as.character(x), as.character(yr)]
+      e <- fit_obj$Ext[as.character(x), as.character(yr)]
+      if (!is.na(d) && !is.na(e) && e > 0 && d > 0) {
+        result <- c(result, log(d / e))
+        noms   <- c(noms, as.character(x))
+      }
+    }
+  }
+  names(result) <- noms
+  result
+}
+
+lmu_cohort_m <- get_lmu_cohort(fit_m, cohort_1955)
+lmu_cohort_f <- get_lmu_cohort(fit_f, cohort_1955)
+
+cat("=== Log taux cohorte 1955 — Hommes ===\n")
+print(head(lmu_cohort_m, 10))
+
+cat("\n=== Log taux cohorte 1955 — Femmes ===\n")
+print(head(lmu_cohort_f, 10))
+```
+
+```{r q3-comparaison-graphique}
+# ================================================================
+
+ages_ec_m  <- as.numeric(names(lmu_cohort_m))
+ages_ec_f  <- as.numeric(names(lmu_cohort_f))
+
+sel_m <- ages_ec_m >= 15
+sel_f <- ages_ec_f >= 15
+
+par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
+
+plot(ages_ec_m[sel_m], lmu_cohort_m[sel_m],
+     type = "l", col = "grey40", lwd = 2,
+     main = "Hommes — Cohorte 1955\nHistorique vs Estimé MV",
+     xlab = "Âge", ylab = "Log taux de mortalité")
+
+ages_mv_m <- mv_m$age[!is.na(mv_m$mu_hat)]
+mu_mv_m   <- mv_m$mu_hat[!is.na(mv_m$mu_hat)]
+lines(ages_mv_m, log(mu_mv_m), col = "steelblue", lwd = 2, lty = 2)
+
+lo_mv_m <- mv_m$ic_lo[!is.na(mv_m$mu_hat)]
+hi_mv_m <- mv_m$ic_hi[!is.na(mv_m$mu_hat)]
+polygon(c(ages_mv_m, rev(ages_mv_m)),
+        c(log(lo_mv_m), rev(log(hi_mv_m))),
+        col = adjustcolor("steelblue", 0.15), border = NA)
+
+abline(v = 60, col = "darkgreen", lty = 3)
+text(61, min(lmu_cohort_m[sel_m], na.rm = TRUE) + 0.3,
+     "2015\n(âge 60)", col = "darkgreen", cex = 0.8)
+legend("topleft",
+       legend = c("Historique HMD\n(extractCohort)", "Estimé MV Q2\n+ IC 95%"),
+       col = c("grey40", "steelblue"), lwd = 2, lty = c(1, 2), bty = "n", cex = 0.85)
+
+plot(ages_ec_f[sel_f], lmu_cohort_f[sel_f],
+     type = "l", col = "grey40", lwd = 2,
+     main = "Femmes — Cohorte 1955\nHistorique vs Estimé MV",
+     xlab = "Âge", ylab = "Log taux de mortalité")
+
+ages_mv_f <- mv_f$age[!is.na(mv_f$mu_hat)]
+mu_mv_f   <- mv_f$mu_hat[!is.na(mv_f$mu_hat)]
+lines(ages_mv_f, log(mu_mv_f), col = "tomato", lwd = 2, lty = 2)
+
+lo_mv_f <- mv_f$ic_lo[!is.na(mv_f$mu_hat)]
+hi_mv_f <- mv_f$ic_hi[!is.na(mv_f$mu_hat)]
+polygon(c(ages_mv_f, rev(ages_mv_f)),
+        c(log(lo_mv_f), rev(log(hi_mv_f))),
+        col = adjustcolor("tomato", 0.15), border = NA)
+
+abline(v = 60, col = "darkgreen", lty = 3)
+text(61, min(lmu_cohort_f[sel_f], na.rm = TRUE) + 0.3,
+     "2015\n(âge 60)", col = "darkgreen", cex = 0.8)
+legend("topleft",
+       legend = c("Historique HMD\n(extractCohort)", "Estimé MV Q2\n+ IC 95%"),
+       col = c("grey40", "tomato"), lwd = 2, lty = c(1, 2), bty = "n", cex = 0.85)
+```
+
+**Comparaison et interprétation :**
+
+La courbe grise montre le parcours historique complet de la cohorte 1955 depuis l'âge 15. On observe une croissance régulière des log-taux conforme à la loi de Gompertz. La superposition parfaite avec l'estimation MV de la Q2 sur la portion 60–68 ans valide la cohérence de nos estimations. Les femmes ont des taux inférieurs aux hommes à tous les âges
+
+Les courbes des log-taux historiques de la cohorte 1955 et les estimations MV sont pratiquement confondues sur la période observée. Cela est attendu puisque l'estimateur du maximum de vraisemblance sous l'hypothèse de Poisson .Les intervalles de confiance restent relativement étroits aux âges où l'exposition est importante et s'élargissent aux âges élevés
+
+---
+
+## Question 4 — Projection centrale (StMoMo)
+
+Le modèle **Lee-Carter** (déjà ajusté en Q3) est :
+
+$$\log(\mu_{x,t}) = \alpha_x + \beta_x \kappa_t + \varepsilon_{x,t}$$
+
+```{r q4-forecast}
+set.seed(42)
+h_proj <- 25
+
+proj_m <- forecast(fit_m, h = h_proj)
+proj_f <- forecast(fit_f, h = h_proj)
+proj_t <- forecast(fit_t, h = h_proj)
+
+years_proj <- proj_m$years
+
+cat("=== Projection Lee-Carter ===\n")
+cat("Période projetée :", min(years_proj), "—", max(years_proj), "\n")
+cat("Âges projetés    :", min(proj_m$ages), "—", max(proj_m$ages), "\n\n")
+
+kt_hist_m <- fit_m$kt[1, ]
+kt_hist_f <- fit_f$kt[1, ]
+
+derive_m <- mean(diff(kt_hist_m))
+derive_f <- mean(diff(kt_hist_f))
+
+cat("Dérive estimée κ_t — Hommes :", round(derive_m, 4), "\n")
+cat("Dérive estimée κ_t — Femmes :", round(derive_f, 4), "\n")
+```
+
+```{r q4-plot-kt}
+
+plot(proj_m)
+title(main = "Projection κ_t — Hommes\n(marche aléatoire avec dérive)")
+```
+
+**Interprétation des paramètres :**
+
+*   **$\alpha_x$** : Profil moyen de mortalité croissant avec l'âge (risque accru aux âges avancés).
+*   **$\beta_x$** : Sensibilité aux évolutions ; les valeurs positives confirment une baisse du risque à tous les âges.
+*   **$\kappa_t$** : Tendance historique à la baisse (amélioration de la longévité), projetée jusqu’en 2045 avec une incertitude croissante.
+
+```{r q4-plot-rates}
+
+ages_show <- c("60", "70", "80")
+cols_show <- c("steelblue", "darkorange", "darkgreen")
+
+par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
+
+plot(NULL, xlim = range(years_proj), ylim = c(-6.5, -1),
+     main = "Log-taux projetés — Hommes\n(cohorte 1955, âges 60-80)",
+     xlab = "Année", ylab = "Log µ")
+for (i in seq_along(ages_show)) {
+  if (ages_show[i] %in% rownames(proj_m$rates))
+    lines(years_proj, log(proj_m$rates[ages_show[i], ]),
+          col = cols_show[i], lwd = 2)
+}
+legend("bottomleft", legend = paste("Âge", ages_show),
+       col = cols_show, lwd = 2, bty = "n")
+
+plot(NULL, xlim = range(years_proj), ylim = c(-7.5, -2),
+     main = "Log-taux projetés — Femmes\n(cohorte 1955, âges 60-80)",
+     xlab = "Année", ylab = "Log µ")
+for (i in seq_along(ages_show)) {
+  if (ages_show[i] %in% rownames(proj_f$rates))
+    lines(years_proj, log(proj_f$rates[ages_show[i], ]),
+          col = cols_show[i], lwd = 2)
+}
+legend("bottomleft", legend = paste("Âge", ages_show),
+       col = cols_show, lwd = 2, bty = "n")
+```
+**Interprétation :**
+Les courbes représentent les log-taux de mortalité projetés pour les âges 60, 70 et 80 ans.
+
+On constate que les taux de mortalité sont plus élevés aux âges avancés : la courbe de l'âge 80 est située au-dessus de celle de l'âge 70, elle-même au-dessus de celle de l'âge 60.
+
+On observe également une diminution progressive des taux de mortalité au fil du temps pour chaque âge.
+
+Cela signifie que, selon le modèle Lee-Carter, un individu de 60, 70 ou 80 ans aura une mortalité plus faible en 2045 qu'en 2021.
+
+Cette évolution est cohérente avec la tendance générale d'amélioration de la survie mise en évidence par la projection de κt.
+
+---
+
+## Question 5 — Analyse depuis 2005
+
+```{r q5-cohort-2005}
+
+ages_ec_m_all <- as.numeric(names(lmu_cohort_m))
+ages_ec_f_all <- as.numeric(names(lmu_cohort_f))
+
+sel_2005_m <- ages_ec_m_all >= 50
+sel_2005_f <- ages_ec_f_all >= 50
+
+par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
+
+
+plot(ages_ec_m_all[sel_2005_m], lmu_cohort_m[sel_2005_m],
+     type = "b", pch = 16, col = "steelblue", lwd = 2,
+     main = "Hommes — Cohorte 1955\n(log µ historiques depuis 2005)",
+     xlab = "Âge  [année = 1955 + âge]",
+     ylab = "Log taux de mortalité")
+abline(v = 60, col = "red", lty = 2, lwd = 1.5)
+text(61, min(lmu_cohort_m[sel_2005_m], na.rm = TRUE) + 0.3,
+     "2015\n(âge 60)", col = "red", cex = 0.8)
+legend("topleft", legend = "Historique HMD\n(extractCohort)",
+       col = "steelblue", lty = 1, pch = 16, bty = "n")
+
+
+plot(ages_ec_f_all[sel_2005_f], lmu_cohort_f[sel_2005_f],
+     type = "b", pch = 16, col = "tomato", lwd = 2,
+     main = "Femmes — Cohorte 1955\n(log µ historiques depuis 2005)",
+     xlab = "Âge  [année = 1955 + âge]",
+     ylab = "Log taux de mortalité")
+abline(v = 60, col = "red", lty = 2, lwd = 1.5)
+text(61, min(lmu_cohort_f[sel_2005_f], na.rm = TRUE) + 0.3,
+     "2015\n(âge 60)", col = "red", cex = 0.8)
+legend("topleft", legend = "Historique HMD\n(extractCohort)",
+       col = "tomato", lty = 1, pch = 16, bty = "n")
+```
+
+**Lecture :** À partir de 2005 (âge 50), on observe une **croissance régulière** des log taux
+de mortalité, conforme à la loi de Gompertz. La ligne rouge indique l'entrée dans le contrat
+en 2015 (âge 60). Les données au-delà de l'âge 65 (année 2020) ne sont pas disponibles dans
+les données HMD actuelles et seront couvertes par les projections (Q4).
+
+---
+
+## Question 6 — Valeur actuelle probable (VAP)
+
+La **VAP à la date de souscription (2015)** est :
+
+$$\text{VAP} = \sum_{k=1}^{30} v^k \cdot {}_k p_{60}^{(t)}$$
+
+où ${}_k p_{60}^{(t)}$ est la **probabilité prospective** de survie d'un individu de 60 ans
+en 2015 jusqu'à l'âge $60+k$, calculée avec les taux projetés.
+
+On utilise les **taux centraux projetés** $\hat{\mu}_{x,t}$ pour convertir en probabilités :
+
+$$q_{x,t} \approx 1 - \exp(-\hat{\mu}_{x,t})$$
+
+```{r q6-vap}
+
+x0       <- 60          
+n_years  <- 30          
+i_rate   <- 0.015       
+v        <- 1 / (1 + i_rate)
+
+
+
+get_cohort_proj_qx <- function(proj_obj, birth_year, age_start, n) {
+  qx_vec <- numeric(n)
+  for (k in 1:n) {
+    age_k <- age_start + k - 1          
+    year_k <- birth_year + age_k        
+    age_char  <- as.character(age_k)
+    year_char <- as.character(year_k)
+    
+    if (year_k <= max(years_fit)) {
+      
+      mu <- tryCatch({
+        idx_a <- which(rownames(proj_obj$rates) == age_char)
+        NA_real_   
+      }, error = function(e) NA)
+      mu <- NA
+    }
+    
+    
+    if (age_char %in% rownames(proj_obj$rates) &&
+        year_char %in% colnames(proj_obj$rates)) {
+      mu <- proj_obj$rates[age_char, year_char]
+    } else {
+      mu <- NA
+    }
+    
+    qx_vec[k] <- if (!is.na(mu)) 1 - exp(-mu) else NA
+  }
+  qx_vec
+}
+
+
+qx_m <- get_cohort_proj_qx(proj_m, 1955, x0, n_years)
+qx_f <- get_cohort_proj_qx(proj_f, 1955, x0, n_years)
+
+
+qx_m[is.na(qx_m)] <- tail(qx_m[!is.na(qx_m)], 1)
+qx_f[is.na(qx_f)] <- tail(qx_f[!is.na(qx_f)], 1)
+
+
+px_m <- 1 - qx_m
+px_f <- 1 - qx_f
+
+kpx_m <- cumprod(px_m)   
+kpx_f <- cumprod(px_f)
+
+
+k_vec <- 1:n_years
+
+VAP_homme <- sum(v^k_vec * kpx_m)
+VAP_femme <- sum(v^k_vec * kpx_f)
+
+cat("  VAP de la rente viagère temporaire (30 ans)\n")
+cat("  Taux d'intérêt : ", i_rate * 100, "%\n")
+cat("  Assuré âgé de 60 ans en 2015\n")
+cat("-------------------------------------------------\n")
+cat("  VAP Homme :", round(VAP_homme, 4), "€ par euro de rente\n")
+cat("  VAP Femme :", round(VAP_femme, 4), "€ par euro de rente\n")
+cat("  Écart (F - H) :", round(VAP_femme - VAP_homme, 4), "€\n")
+cat("=================================================\n")
+```
+
+```{r q6-graphique}
+
+par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
+
+plot(k_vec, kpx_m, type = "l", col = "steelblue", lwd = 2,
+     main = "Probabilités de survie cumulées",
+     xlab = "Années après souscription (k)", ylab = expression({}[k]*p[60]))
+lines(k_vec, kpx_f, col = "tomato", lwd = 2)
+legend("topright", legend = c("Hommes", "Femmes"),
+       col = c("steelblue", "tomato"), lwd = 2, bty = "n")
+
+
+plot(k_vec, v^k_vec * kpx_m, type = "l", col = "steelblue", lwd = 2,
+     main = "Contributions actualisées à la VAP",
+     xlab = "Années k", ylab = expression(v^k * {}[k]*p[60]))
+lines(k_vec, v^k_vec * kpx_f, col = "tomato", lwd = 2)
+legend("topright", legend = c("Hommes", "Femmes"),
+       col = c("steelblue", "tomato"), lwd = 2, bty = "n")
+```
+
+**Observation :** La VAP de la rente est **supérieure pour les femmes** car elles ont une
+espérance de vie plus longue. Cela signifie qu'une prime calculée sans distinction de genre
+entraînerait une **sous-tarification** pour les femmes et une **sur-tarification** pour les hommes.
+
+---
+
+## Question 7 — Tarification unisexe (HMD)
+
+### Peut-on différencier les tarifs selon le genre ?
+
+En **Union Européenne**, la **Directive Solvabilité II** et l'**arrêt Test-Achats (CJUE, 2011)**
+**interdisent la différenciation des primes d'assurance selon le genre** pour les nouveaux contrats
+depuis le 21 décembre 2012. Cette règle s'applique dans les pays membres, y compris aux
+**Pays-Bas**.
+
+Ainsi, un assureur néerlandais **ne peut pas** appliquer des tarifs différents selon que
+l'assuré est un homme ou une femme, même si les données actuarielles montrent des différences
+de mortalité significatives.
+
+---
+
+### Calcul de la VAP unisexe (série Total)
+
+```{r q7-unisexe-total}
+
+qx_t <- get_cohort_proj_qx(proj_t, 1955, x0, n_years)
+qx_t[is.na(qx_t)] <- tail(qx_t[!is.na(qx_t)], 1)
+
+kpx_t <- cumprod(1 - qx_t)
+VAP_unisexe_total <- sum(v^k_vec * kpx_t)
+
+cat("  VAP unisexe — Série Total (population globale)\n")
+cat("-------------------------------------------------\n")
+cat("  VAP Unisexe Total  :", round(VAP_unisexe_total, 4), "€\n")
+cat("  VAP Homme          :", round(VAP_homme, 4), "€\n")
+cat("  VAP Femme          :", round(VAP_femme, 4), "€\n")
+cat("-------------------------------------------------\n")
+cat("  Écart Unisexe - Homme :", round(VAP_unisexe_total - VAP_homme, 4), "€\n")
+cat("  Écart Unisexe - Femme :", round(VAP_unisexe_total - VAP_femme, 4), "€\n")
+
+```
+
+**Interprétation :** La VAP unisexe calculée sur la série *Total* se situe entre la VAP
+masculine et la VAP féminine, car elle reflète une mortalité moyenne mixte. Cependant,
+cette approche n'est pas parfaitement adaptée à la composition du portefeuille (60% femmes,
+40% hommes).
+
+---
+
+## Question 8 — Tarification adaptée au portefeuille
+
+---
+
+### Méthode : moyenne pondérée par la composition du portefeuille
+
+La méthode la plus appropriée est la **pondération des probabilités de survie** par la
+proportion de chaque genre dans le portefeuille :
+
+$${}_{k}p_{60}^{\text{unisexe}} = 0{,}40 \times {}_k p_{60}^{H} + 0{,}60 \times {}_k p_{60}^{F}$$
+
+$$\text{VAP}^{\text{unisexe, portefeuille}} = \sum_{k=1}^{30} v^k \cdot {}_k p_{60}^{\text{unisexe}}$$
+
+```{r q8-unisexe-portefeuille}
+w_H <- 0.40   
+w_F <- 0.60   
+
+kpx_mix <- w_H * kpx_m + w_F * kpx_f
+
+VAP_mix <- sum(v^k_vec * kpx_mix)
+
+
+cat("  VAP unisexe — Pondération du portefeuille\n")
+cat("  (40% hommes, 60% femmes)\n")
+
+cat("  VAP Unisexe Pondéré   :", round(VAP_mix, 4), "€\n")
+cat("  VAP Unisexe Total HMD :", round(VAP_unisexe_total, 4), "€\n")
+cat("  VAP Homme             :", round(VAP_homme, 4), "€\n")
+cat("  VAP Femme             :", round(VAP_femme, 4), "€\n")
+
+cat("  TRANSFERT DE RISQUE :\n")
+cat("  Hommes paient surplus :", round(VAP_mix - VAP_homme, 4), "€\n")
+cat("  Femmes paient déficit :", round(VAP_mix - VAP_femme, 4), "€\n")
+
+```
+Sur ce graphique, on voit bien les quatre VAP : hommes en bleu, femmes en rouge, et les deux méthodes unisexes — Total HMD en gris, pondérée en violet — qui se retrouvent entre les deux, très proches l'une de l'autre.
+
+```{r q8-graphique-comparaison}
+resultats <- data.frame(
+  Méthode = c("Genrée – Hommes", "Genrée – Femmes",
+              "Unisexe Total (HMD)", "Unisexe Pondéré (40H/60F)"),
+  VAP = round(c(VAP_homme, VAP_femme, VAP_unisexe_total, VAP_mix), 4)
+)
+print(resultats)
+
+barplot(resultats$VAP,
+        names.arg = c("H genré", "F genré", "Unisexe\nTotal", "Unisexe\nPortef."),
+        col = c("steelblue", "tomato", "grey60", "darkorchid"),
+        main = "Comparaison des VAP selon la méthode de tarification",
+        ylab = "VAP (€ par euro de rente annuelle)",
+        ylim = c(0, max(resultats$VAP) * 1.1))
+abline(h = VAP_homme, col = "steelblue", lty = 2)
+abline(h = VAP_femme, col = "tomato", lty = 2)
+```
+Sur ce graphique, on voit bien les quatre VAP : hommes en bleu, femmes en rouge, et les deux méthodes unisexes — Total HMD en gris, pondérée en violet — qui se retrouvent entre les deux, 
+très proches l'une de l'autre.
+
+```{r q8-transfert-courbe}
+par(mar = c(4, 4, 3, 1))
+
+plot(k_vec, v^k_vec * kpx_m, type = "l", col = "steelblue", lwd = 2, lty = 2,
+     ylim = range(v^k_vec * c(kpx_m, kpx_f, kpx_mix, kpx_t)),
+     main = "Contributions actualisées — Toutes méthodes",
+     xlab = "Années k", ylab = expression(v^k * {}[k]*p[60]))
+lines(k_vec, v^k_vec * kpx_f,   col = "tomato",     lwd = 2, lty = 2)
+lines(k_vec, v^k_vec * kpx_t,   col = "grey50",     lwd = 2)
+lines(k_vec, v^k_vec * kpx_mix, col = "darkorchid", lwd = 3)
+legend("topright",
+       legend = c("Hommes (genré)", "Femmes (genré)",
+                  "Unisexe Total", "Unisexe Portefeuille"),
+       col = c("steelblue", "tomato", "grey50", "darkorchid"),
+       lwd = c(2, 2, 2, 3), lty = c(2, 2, 1, 1), bty = "n")
+```
+
+sur la courbe des contributions actualisées, les deux courbes unisexes se superposent quasi parfaitement sur toute la durée des 30 ans — ce qui confirme l'équivalence des deux approches en pratique.
+
+---
+
+### Analyse du transfert de risque
+
+```{r q8-analyse}
+surplus_H  <- round((VAP_mix - VAP_homme) / VAP_homme * 100, 2)
+deficit_F  <- round((VAP_femme - VAP_mix) / VAP_femme * 100, 2)
+erreur_tot <- round((VAP_unisexe_total - VAP_mix) / VAP_mix * 100, 2)
+
+
+cat("  ANALYSE DU TRANSFERT DE RISQUE\n")
+
+cat("1. Méthode Unisexe Pondérée (portefeuille 40H/60F) :\n")
+cat("   • Les hommes payent", surplus_H, "% de plus que leur coût réel.\n")
+cat("   • Les femmes bénéficient d'une réduction de", deficit_F, "% vs leur coût réel.\n")
+cat("   → TRANSFERT des hommes vers les femmes.\n\n")
+cat("2. Méthode Unisexe Total HMD vs Pondéré :\n")
+cat("   • Écart relatif :", erreur_tot, "%\n")
+cat("   • La série Total de HMD ne correspond pas exactement\n")
+cat("     à la composition 40/60 du portefeuille.\n")
+cat("   → La méthode pondérée est plus juste pour CE portefeuille.\n\n")
+cat("3. Conclusion réglementaire :\n")
+cat("   • La prime unisexe DOIT être fixée au moins à VAP_mix pour\n")
+cat("     assurer l'équilibre du portefeuille (équité actuarielle globale).\n")
+cat("   • Un provisionnement différencié reste cependant permis\n")
+cat("     pour les PROVISIONS MATHÉMATIQUES (calcul interne).\n")
+```
+
+---
+
+# Synthèse et Conclusion {-}
+
+| Élément | Valeur |
+|---|---|
+| **VAP genrée – Homme** | `r round(VAP_homme, 4)` € |
+| **VAP genrée – Femme** | `r round(VAP_femme, 4)` € |
+| **VAP unisexe – Série Total** | `r round(VAP_unisexe_total, 4)` € |
+| **VAP unisexe – Portefeuille (40H/60F)** | `r round(VAP_mix, 4)` € |
+
+**Points clés :**
+
+1. Les femmes ont une espérance de vie plus longue → VAP plus élevée.
+2. La réglementation européenne (arrêt Test-Achats 2011) **interdit** la différenciation
+   tarifaire par genre depuis 2012.
+3. La **méthode unisexe par pondération du portefeuille** est plus précise que l'utilisation
+   brute de la série *Total* de HMD, car elle tient compte de la composition réelle (60% F / 40% H).
+4. La tarification unisexe crée un **transfert de risque des hommes vers les femmes** :
+   les hommes paient plus que leur coût actuariel réel, les femmes moins.
+5. Pour l'assureur, la prime unisexe doit être fixée à la **VAP pondérée** pour maintenir
+   l'équilibre du portefeuille, sous peine de déficit si la composition des entrées évolue.
+
+---
+
+*Projet réalisé dans le cadre du cours Actuariat Vie — Anis Matoussi & Wissal Sabbagh — 2025-2026*

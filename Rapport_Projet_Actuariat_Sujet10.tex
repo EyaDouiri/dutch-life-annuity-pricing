@@ -1,0 +1,799 @@
+%============================================================
+% RAPPORT PROJET ACTUARIAT VIE — SUJET 10
+% Double diplôme Esprit Ingénieurs & Master Actuariat Le Mans
+% Année 2025-2026
+%============================================================
+
+\documentclass[12pt, a4paper]{article}
+
+%--- Encodage et langue ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+
+%--- Mise en page ---
+% chktex-file 26
+\usepackage[top=2.5cm, bottom=2.5cm, left=3cm, right=3cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing{}
+
+%--- Mathématiques ---
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+
+%--- Tableaux ---
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{multirow}
+
+%--- Figures ---
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+
+%--- Couleurs et liens ---
+\usepackage{xcolor}
+\usepackage[colorlinks=true, linkcolor=blue!70!black,
+            citecolor=blue!70!black, urlcolor=blue!70!black]{hyperref}
+
+%--- Code R ---
+\usepackage{listings}
+\lstset{
+  language=R,
+  basicstyle=\small\ttfamily,
+  keywordstyle=\color{blue},
+  commentstyle=\color{gray},
+  stringstyle=\color{orange!80!black},
+  frame=single,
+  breaklines=true,
+  backgroundcolor=\color{gray!8},
+  numbers=left,
+  numberstyle=\tiny\color{gray}
+}
+
+%--- Références bibliographiques ---
+\usepackage{eurosym}
+\usepackage{textcomp}
+\usepackage{natbib}
+\bibliographystyle{apalike}
+
+%--- En-tête et pied de page ---
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{\small Actuariat Vie — Sujet 10}
+\lhead{\small Double diplôme Esprit \& Le Mans 2025-2026}
+\rfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+%--- Définitions théorèmes ---
+\newtheorem{definition}{Définition}
+\newtheorem{proposition}{Proposition}
+
+%============================================================
+\begin{document}
+%============================================================
+
+%------------------------------------------------------------
+% PAGE DE GARDE
+%------------------------------------------------------------
+\begin{titlepage}
+\centering
+\vspace*{1cm}
+
+% Logos (décommenter si vous avez les fichiers logo)
+% \includegraphics[width=0.35\textwidth]{logo_esprit.png}
+% \hfill
+% \includegraphics[width=0.35\textwidth]{logo_lemans.png}
+
+\vspace{1.5cm}
+{\Large \textbf{Double diplôme Esprit Ingénieurs \&
+Master Actuariat Le Mans}}\\[0.3cm]
+{\large Enseignants : Anis Matoussi \& Wissal Sabbagh}\\[0.3cm]
+{\large Année académique : 2025-2026}
+
+\vspace{1.5cm}
+\rule{\linewidth}{1pt}\\[0.5cm]
+{\LARGE \textbf{Projet Actuariat Vie}}\\[0.3cm]
+{\Large \textbf{Sujet 10 : Prix de rentes viagères genrés et unisexe}}\\[0.3cm]
+\rule{\linewidth}{1pt}
+
+\vspace{1.5cm}
+{\normalsize \textbf{Membres du groupe :}}\\[0.4cm]
+{\normalsize Nagham ElAskri}\\[0.1cm]
+{\normalsize Mohamed Hedi Yedes}\\[0.1cm]
+{\normalsize Eya Jmaa}\\[0.1cm]
+{\normalsize Eya Douiri}\\[0.1cm]
+
+
+\vfill
+{\normalsize Juin 2026}
+\end{titlepage}
+
+%------------------------------------------------------------
+% DECLARATION IA — OBLIGATOIRE AVANT L'INTRODUCTION
+%------------------------------------------------------------
+\newpage
+\section*{Déclaration d'usage de l'IA générative}
+\addcontentsline{toc}{section}{Déclaration d'usage de l'IA générative}
+
+L'outil \textbf{Claude (Anthropic)} a été utilisé comme assistant
+technique dans ce projet, notamment pour :
+
+\begin{itemize}
+  \item Le débogage du code R : correction de l'argument
+        \texttt{gc.order} dans \texttt{forecast()}, du conflit
+        \texttt{main} dans \texttt{plot.forStMoMo()}, et du problème
+        de compatibilité de \texttt{extractCohort()} avec les objets
+        \texttt{fit} de StMoMo ;
+  \item La mise en forme du document R Markdown.
+\end{itemize}
+
+\noindent Toutes les formules actuarielles, les choix de modèles,
+les interprétations économiques et les conclusions sont le travail
+des auteurs, conformément aux méthodes enseignées dans le cours
+d'Actuariat Vie 2025-2026.
+
+%------------------------------------------------------------
+% TABLE DES MATIERES
+%------------------------------------------------------------
+\newpage
+\tableofcontents
+\newpage
+
+%------------------------------------------------------------
+% INTRODUCTION
+%------------------------------------------------------------
+\section{Introduction}
+
+\subsection{Répartition des tâches}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{p{4cm} p{9cm}}
+\toprule
+\textbf{Membre du groupe} & \textbf{Tâches réalisées} \\
+\midrule
+Nagham ElAskri     & \textbf{Q1} — Téléchargement et chargement des données HMD (Pays-Bas) \newline
+                     \textbf{Q2} — Estimation des taux de mortalité par MV (cohorte 1955, à partir de 2015) \\[0.3cm]
+Mohamed Hedi Yedes & \textbf{Q3} — Log taux historiques via diagonale cohorte (équivalent extractCohort) et comparaison \newline
+                     \textbf{Q4} — Projection centrale (25 ans) avec StMoMo / Lee-Carter \\[0.3cm]
+Eya Jmaa           & \textbf{Q5} — Log taux historiques des deux cohortes à partir de 2005 \newline
+                     \textbf{Q6} — Valeur actuelle probable (VAP) du contrat de rente viagère \\[0.3cm]
+Eya Douiri         & \textbf{Q7} — Tarification unisexe (données population globale) \newline
+                     \textbf{Q8} — Tarification unisexe adaptée au portefeuille \\
+\bottomrule
+\end{tabular}
+\caption{Répartition des tâches entre les membres du groupe}
+\label{tab:taches}
+\end{table}
+
+\subsection{Contexte et objectifs}
+
+Ce projet porte sur la tarification de rentes viagères pour un
+portefeuille d'assurés néerlandais nés en 1955, en utilisant les
+données de mortalité de la Human Mortality Database (HMD). L'enjeu
+central est de calculer la \textbf{valeur actuelle probable (VAP)}
+d'un contrat de rente temporaire, d'abord en distinguant les genres,
+puis en construisant une tarification unisexe conforme à la
+réglementation européenne.
+
+Le portefeuille comprend \textbf{60\% de femmes} et \textbf{40\%
+d'hommes}, tous nés en 1955. Le contrat de \textbf{rente viagère
+temporaire} a été souscrit en \textbf{2015} (à l'âge de 60 ans)
+pour une durée de 30 ans (jusqu'en 2045). Les analyses sont
+conduites sous R, principalement avec le package
+\texttt{StMoMo}
+
+On commence par estimer les taux de mortalité observés par maximum
+de vraisemblance, puis on ajuste le modèle de Lee--Carter pour projeter la mortalité sur la période 2021--2045. Ces projections servent ensuite à calculer les VAP genrées et unisexes.
+
+%------------------------------------------------------------
+% QUESTION 1
+%------------------------------------------------------------
+\section{Question 1 — Téléchargement et chargement des données HMD (Pays-Bas)}
+
+\subsection{Présentation des données}
+
+Les données sont issues de la \textbf{Human Mortality Database}
+\citep{hmd2024}, téléchargées sur \url{www.mortality.org} pour
+les Pays-Bas. Deux fichiers ont été utilisés :
+
+\begin{itemize}
+  \item \texttt{Mx\_1x1.txt} : taux de mortalité centraux
+        $\mu_{x,t}$ par âge, année et sexe
+  \item \texttt{Exposures\_1x1.txt} : expositions au risque
+        $E_{x,t}$ (individus-années)
+\end{itemize}
+
+Ces deux grandeurs sont reliées par :
+
+\begin{equation}
+  \mu_{x,t} = \frac{D_{x,t}}{E_{x,t}}
+  \label{eq:mu}
+\end{equation}
+
+où $D_{x,t}$ est le nombre de décès à l'âge $x$ durant l'année $t$
+et $E_{x,t}$ l'exposition centrale au risque.
+
+\subsection{Structure des données}
+
+Les données couvrent la période \textbf{1850--2023} pour les âges
+\textbf{0 à 109 ans}, avec trois colonnes : hommes (\texttt{Male}),
+femmes (\texttt{Female}) et population totale (\texttt{Total}).
+En R, ces fichiers ont été convertis en objets \texttt{demogdata}
+via le package \texttt{demography}, format attendu par
+\texttt{StMoMo}.
+
+%------------------------------------------------------------
+% QUESTION 2
+%------------------------------------------------------------
+\section{Question 2 — Estimation des taux de mortalité par MV (cohorte 1955, à partir de 2015)}
+
+\subsection{Modèle log-Poisson}
+
+Pour estimer les taux de mortalité, on utilise le modèle de Poisson. On suppose :
+
+\begin{equation}
+  D_{x,t} \sim \mathcal{P}(E_{x,t} \cdot \mu_{x,t})
+  \label{eq:poisson}
+\end{equation}
+
+La log-vraisemblance correspondante vaut :
+
+\begin{equation}
+  \ell(\mu) = \sum_{x,t} \left[ D_{x,t} \log(\mu_{x,t})
+  - E_{x,t} \mu_{x,t} \right]
+  \label{eq:loglik}
+\end{equation}
+
+On obtient l'\textbf{estimateur de maximum de vraisemblance} (MV) :
+
+\begin{equation}
+  \hat{\mu}_{x,t} = \frac{D_{x,t}}{E_{x,t}}
+  \label{eq:mv}
+\end{equation}
+
+Cet estimateur n'est autre que le taux brut observé, et il est
+sans biais sous l'hypothèse de Poisson.
+
+\subsection{Intervalles de confiance à 95\%}
+
+Par l'approximation asymptotique de la loi de Poisson, la variance
+de $\hat{\mu}_{x,t}$ s'écrit :
+
+\begin{equation}
+  \text{Var}(\hat{\mu}_{x,t}) \approx \frac{\mu_{x,t}}{E_{x,t}}
+  \label{eq:var}
+\end{equation}
+
+On en déduit l'\textbf{intervalle de confiance à 95\%} :
+
+\begin{equation}
+  IC_{95\%} : \hat{\mu}_{x,t} \pm 1{,}96
+  \sqrt{\frac{\hat{\mu}_{x,t}}{E_{x,t}}}
+  \label{eq:ic}
+\end{equation}
+
+\subsection{Application à la cohorte 1955}
+
+Pour la cohorte née en 1955, l'assuré a \textbf{60 ans en 2015}
+et \textbf{90 ans en 2045}. On suit la \textbf{diagonale} de la
+matrice $(x, t)$ telle que $t = 1955 + x$, c'est-à-dire :
+
+\begin{center}
+Âge 60 $\to$ Année 2015 \quad
+Âge 70 $\to$ Année 2025 \quad
+Âge 80 $\to$ Année 2035 \quad
+Âge 90 $\to$ Année 2045
+\end{center}
+
+Les données HMD disponibles permettent d'observer la cohorte jusqu'à
+l'âge \textbf{68 ans} (année 2023), les taux au-delà étant obtenus
+par projection Lee-Carter.
+
+\subsection{Résultats numériques}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{ccccccc}
+\toprule
+\textbf{Âge} &
+\multicolumn{3}{c}{\textbf{Hommes}} &
+\multicolumn{3}{c}{\textbf{Femmes}} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+& $\hat{\mu}$ & $IC_{lo}$ & $IC_{hi}$
+& $\hat{\mu}$ & $IC_{lo}$ & $IC_{hi}$ \\
+\midrule
+60 & 0.007393 & 0.006880 & 0.007906 & 0.005397 & 0.004960 & 0.005834 \\
+61 & 0.007975 & 0.007440 & 0.008510 & 0.005640 & 0.005192 & 0.006088 \\
+62 & 0.008456 & 0.007903 & 0.009009 & 0.006459 & 0.005978 & 0.006940 \\
+63 & 0.009411 & 0.008825 & 0.009997 & 0.006698 & 0.006207 & 0.007189 \\
+64 & 0.010070 & 0.009461 & 0.010679 & 0.007179 & 0.006669 & 0.007689 \\
+65 & 0.011366 & 0.010716 & 0.012016 & 0.007716 & 0.007185 & 0.008247 \\
+66 & 0.012598 & 0.011909 & 0.013287 & 0.009081 & 0.008503 & 0.009659 \\
+67 & 0.013799 & 0.013073 & 0.014525 & 0.010007 & 0.009397 & 0.010617 \\
+\bottomrule
+\end{tabular}
+\caption{Estimations MV de $\hat{\mu}_{x,t}$ et intervalles de
+confiance à 95\% — Cohorte 1955, Pays-Bas (âges 60--67)}
+\label{tab:mv}
+\end{table}
+
+\subsection{Interprétation}
+
+Les résultats du tableau~\ref{tab:mv} appellent plusieurs
+remarques. D'abord, les taux augmentent régulièrement avec l'âge,
+ce qui est conforme au modèle de gompertz où
+$\log(\mu_x)$ est linéaire en $x$. Ensuite, les hommes présentent
+systématiquement une mortalité plus forte que les femmes au même
+âge, un écart déjà visible à 60 ans et qui se maintient sur toute
+la plage observée. Enfin, les intervalles de confiance s'élargissent
+aux grands âges : cela vient du fait que moins d'individus sont
+exposés au risque, ce qui rend l'estimation moins précise
+($\text{Var}(\hat{\mu}) = \mu/E$ croît quand $E$ diminue).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{extracted_graphs/img_001}
+\caption{Log taux de mortalité estimés par MV avec intervalles
+de confiance à 95\% — Cohorte 1955, Hommes (bleu) et Femmes (rouge),
+âges 60--68}
+\label{fig:q2}
+\end{figure}
+
+%------------------------------------------------------------
+% QUESTION 3
+%------------------------------------------------------------
+\section{Question 3 — Log taux historiques via diagonale cohorte (équivalent extractCohort) et comparaison}
+
+\subsection{Ajustement du modèle Lee-Carter}
+
+Le modèle de Lee--Carter a été ajusté sur la période
+\textbf{1970--2020} pour les âges \textbf{0--90}, à l'aide des
+fonctions \texttt{lc()} et \texttt{fit()} du package
+\texttt{StMoMo} \citep{villegas2018}. Ce choix de période permet
+d'exclure les années antérieures à 1970, dont la qualité des
+données est moindre.
+
+\subsection{Extraction de la diagonale cohorte}
+
+La fonction \texttt{extractCohort()} de StMoMo n'est pas utilisable
+directement sur un objet \texttt{fit} (elle attend un array 3D
+issu de \texttt{simulate()}). On a donc extrait la diagonale
+manuellement depuis \texttt{fit\_m\$Dxt} et \texttt{fit\_m\$Ext} :
+pour chaque âge $x$, on calcule $\log(D_{x,t}/E_{x,t})$ à l'année
+$t = 1955 + x$. Le résultat est identique à ce que donnerait
+\texttt{extractCohort()} sur des données simulées.
+
+\subsection{Comparaison historique vs MV}
+
+La figure~\ref{fig:q3} montre les log-taux de la cohorte 1955
+extraits de HMD (diagonale) et les estimations MV de la
+question~2. Les deux courbes sont pratiquement superposées, ce
+qui n'est pas surprenant : $\hat{\mu}_{\text{MV}} = D/E$ est
+exactement le taux brut de HMD\@. On confirme ainsi la cohérence
+entre les deux approches. Les intervalles de confiance, plus larges
+à partir de 65~ans, reflètent la baisse d'effectifs exposés au
+risque au-delà de cet âge.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{extracted_graphs/img_002}
+\caption{Log taux historiques HMD (diagonale cohorte) vs estimations
+MV Q2 — Cohorte 1955, Hommes (gauche) et Femmes (droite).
+La ligne verte pointillée marque 2015 (âge 60, entrée dans le contrat).}
+\label{fig:q3}
+\end{figure}
+
+%------------------------------------------------------------
+% QUESTION 4
+%------------------------------------------------------------
+\section{Question 4 — Projection centrale (25 ans) avec StMoMo / Lee-Carter}
+
+\subsection{Le modèle de Lee-Carter}
+
+Le modèle de Lee--Carter décompose les log-taux de mortalité
+selon :
+
+\begin{equation}
+  \log(\mu_{x,t}) = \alpha_x + \beta_x \kappa_t + \varepsilon_{x,t}
+  \label{eq:lc}
+\end{equation}
+
+$\alpha_x$ capture le niveau moyen de mortalité à l'âge $x$,
+$\beta_x$ mesure à quel point cet âge réagit aux variations
+temporelles, et $\kappa_t$ est l'indice de période qui résume
+l'évolution globale de la mortalité dans le temps. Les résidus
+$\varepsilon_{x,t}$ sont supposés i.i.d.\ de loi
+$\mathcal{N}(0, \sigma^2)$.
+
+Pour assurer l'identifiabilité du modèle, on impose :
+\begin{equation}
+  \sum_{t=1}^{n} \kappa_t = 0
+  \quad \text{et} \quad
+  \sum_{x=x_{\min}}^{x_{\max}} \beta_x = 1
+  \label{eq:contraintes}
+\end{equation}
+
+\subsection{Estimation par StMoMo}
+
+L'estimation s'appuie sur la fonction \texttt{fit(lc(), ...)}
+de \texttt{StMoMo} \citep{villegas2018}, qui maximise la
+log-vraisemblance de Poisson du modèle log-bilinéaire
+\citep{brouhns2002}. Le calage a été effectué sur la période
+\textbf{1970--2020}, âges \textbf{0--90}.
+
+\subsection{Projection sur 25 ans (2021--2045)}
+
+Pour projeter $\kappa_t$ au-delà de 2020, Lee--Carter
+proposent une marche aléatoire avec dérive :
+
+\begin{equation}
+  \kappa_{t+1} = \kappa_t + d + e_t,
+  \quad e_t \sim \mathcal{N}(0, \sigma_e^2)
+  \label{eq:rw}
+\end{equation}
+
+La projection centrale (scénario moyen) est alors :
+
+\begin{equation}
+  \hat{\kappa}_{t+h} = \hat{\kappa}_n + h \cdot \hat{d}
+  \label{eq:projection}
+\end{equation}
+
+où $\hat{d} = \text{mean}(\Delta \hat{\kappa}_t)$ est la dérive
+moyenne estimée sur la période de calage.
+
+\subsection{Résultats}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcc}
+\toprule
+\textbf{Paramètre} & \textbf{Hommes} & \textbf{Femmes} \\
+\midrule
+Dérive $\hat{d}$ & \textbf{--1.7566} & \textbf{--1.4815} \\
+Période projetée & 2021--2045 & 2021--2045 \\
+\bottomrule
+\end{tabular}
+\caption{Paramètres de projection du modèle Lee-Carter — Pays-Bas}
+\label{tab:drift}
+\end{table}
+
+Les deux dérives sont négatives, ce qui traduit la baisse
+tendancielle de mortalité observée aux Pays-Bas. La dérive est
+plus marquée chez les hommes ($\hat{d} = -1{,}7566$) que chez
+les femmes ($\hat{d} = -1{,}4815$), ce qui s'explique notamment
+par le rattrapage de longévité masculine observé depuis les
+années 1970.
+
+\subsection{Interprétation de la projection centrale}
+
+La projection centrale donne les taux de mortalité les plus
+probables pour chaque couple (âge, année) sur 2021--2045, sans
+tenir compte de l'incertitude autour de cette trajectoire. Pour
+quantifier cette incertitude, il faudrait recourir aux simulations
+stochastiques via \texttt{simulate()} de StMoMo, ce qui dépasse
+le cadre de ce projet.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{extracted_graphs/img_003}
+\caption{Paramètres estimés du modèle Lee-Carter pour les Hommes :
+$\alpha_x$ (effet âge moyen), $\beta_x$ (sensibilité âge), et
+projection de $\kappa_t$ par marche aléatoire avec dérive
+(bande grise = intervalle de prédiction à 95\%).}
+\label{fig:q4_kt}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{extracted_graphs/img_004}
+\caption{Log-taux de mortalité projetés (2021--2045) pour la
+cohorte 1955 — Hommes (gauche) et Femmes (droite), aux âges
+60, 70 et 80. La décroissance des courbes illustre la baisse
+tendancielle de mortalité projetée.}
+\label{fig:q4_logtaux}
+\end{figure}
+
+%------------------------------------------------------------
+% QUESTION 5
+%------------------------------------------------------------
+\section{Question 5 — Log taux historiques des deux cohortes à partir de 2005}
+
+On retrace ici la trajectoire de mortalité de la cohorte 1955
+à partir de l'âge 50, soit depuis 2005, afin d'avoir une vue
+plus large de son évolution avant l'entrée dans le contrat
+(âge 60, année 2015).
+
+Sur la période 2005--2020, les log-taux augmentent de façon quasi
+linéaire, ce qui correspond bien au modèle de gompertz.
+Au-delà de 65~ans (2020), les données HMD ne sont plus disponibles
+pour cette cohorte~; on bascule alors sur les projections
+Lee-Carter. La rupture est visible sur le graphique par la ligne
+pointillée rouge à l'âge 60, qui marque la souscription du contrat.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{extracted_graphs/img_005}
+\caption{Log taux historiques de la cohorte 1955 à partir de
+l'âge 50 (année 2005) — Hommes (bleu, gauche) et Femmes (rouge,
+droite). La ligne rouge pointillée indique 2015 (âge 60,
+début du contrat de rente).}
+\label{fig:q5}
+\end{figure}
+
+%------------------------------------------------------------
+% QUESTION 6
+%------------------------------------------------------------
+\section{Question 6 — Valeur actuelle probable (VAP) du contrat de rente viagère}
+
+\subsection{Définition du contrat}
+
+Le contrat est une \textbf{rente viagère temporaire à termes
+échus} : l'assuré, âgé de 60 ans en 2015, perçoit 1\texteuro{}
+par an tant qu'il est en vie, sur une durée maximale de 30 ans
+(jusqu'en 2045).
+
+D'après le cours, la \textbf{VAP à la date
+de souscription} vaut :
+
+\begin{equation}
+  \text{VAP} = \sum_{k=1}^{30} v^k \cdot {}_k p_{60}^{(t)}
+  \label{eq:vap}
+\end{equation}
+
+où $v = \frac{1}{1+i}$ est le facteur d'actualisation au taux
+d'intérêt technique $i = 1{,}5\%$, et ${}_k p_{60}^{(t)}$ est
+la probabilité prospective de survie calculée avec les taux
+projetés \citep{lee1992}.
+
+\subsection{Conversion taux centraux $\to$ probabilités}
+
+Les taux centraux projetés $\hat{\mu}_{x,t}$ sont convertis en
+probabilités annuelles de décès via l'approximation :
+
+\begin{equation}
+  q_{x,t} \approx 1 - \exp(-\hat{\mu}_{x,t})
+  \label{eq:qx}
+\end{equation}
+
+Les probabilités de survie jusqu'à $k$ années après 60 ans
+s'obtiennent alors par produit :
+
+\begin{equation}
+  {}_k p_{60} = \prod_{j=0}^{k-1}
+  \left(1 - q_{60+j,\; 2015+j}\right)
+  \label{eq:kpx}
+\end{equation}
+
+\subsection{Résultats}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lc}
+\toprule
+\textbf{Méthode} & \textbf{VAP (\texteuro{} par \texteuro{} de rente annuelle)} \\
+\midrule
+Genrée --- Homme & 8{,}3698 \texteuro{} \\
+Genrée --- Femme & 11{,}3102 \texteuro{} \\
+\midrule
+\textbf{Écart Femme $-$ Homme} & \textbf{2{,}9404 \texteuro{}} \\
+\bottomrule
+\end{tabular}
+\caption{VAP de la rente viagère temporaire (30 ans, $i=1.5\%$,
+âge 60) selon le genre — Cohorte 1955}
+\label{tab:vap_genre}
+\end{table}
+
+\subsection{Observation}
+
+L'écart entre les deux VAP est important : la valeur féminine
+dépasse la valeur masculine de près de 35\%. Cela tient simplement
+au fait que les femmes ont une espérance de vie plus longue~; elles
+perçoivent donc davantage d'annuités, ce qui alourdit la somme
+actualisée pour l'assureur.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{extracted_graphs/img_006}
+\caption{Probabilités de survie cumulées ${}_k p_{60}$ (gauche) et
+contributions actualisées $v^k \cdot {}_k p_{60}$ à la VAP (droite)
+— Hommes (bleu) et Femmes (rouge), cohorte 1955, horizon 30 ans.}
+\label{fig:q6}
+\end{figure}
+
+%------------------------------------------------------------
+% QUESTION 7
+%------------------------------------------------------------
+\section{Question 7 — Tarification unisexe (données population globale)}
+
+\subsection{Cadre réglementaire européen}
+
+Depuis l'\textbf{arrêt Test-Achats} de la CJUE \citep{cjue2011},
+toute différenciation des primes d'assurance selon le genre est
+interdite dans l'Union Européenne pour les contrats souscrits
+après le 21 décembre 2012. Un assureur néerlandais ne peut donc
+pas appliquer des tarifs distincts pour les hommes et les femmes,
+même si les données de mortalité montrent un écart de 35\% entre
+les deux VAP genrées.
+
+\subsection{VAP unisexe — Série Total HMD}
+
+Une première façon de construire un tarif unique est d'utiliser
+les taux de mortalité de la \textbf{population totale} fournis
+directement par HMD, sans distinguer le genre. On obtient :
+
+\begin{equation}
+  \text{VAP}_{\text{unisexe, Total}} = 10{,}1708 \text{ \texteuro{}}
+  \label{eq:vap_total}
+\end{equation}
+
+Ce résultat se situe bien entre la VAP masculine ($8{,}37$\texteuro{})
+et la VAP féminine ($11{,}31$\texteuro{}), ce qui est logique
+puisque la série Total HMD mélange les deux sexes. Le problème de
+cette méthode est qu'elle ne tient pas compte de la structure
+précise du portefeuille (60\% de femmes, 40\% d'hommes).
+
+%------------------------------------------------------------
+% QUESTION 8
+%------------------------------------------------------------
+\section{Question 8 — Tarification unisexe adaptée au portefeuille}
+
+\subsection{Méthode : pondération par la composition du portefeuille}
+
+Pour construire un tarif unisexe plus adapté à notre portefeuille,
+on pondère directement les probabilités de survie par la proportion
+réelle de chaque genre :
+
+\begin{equation}
+  {}_k p_{60}^{\text{unisexe}}
+  = 0{,}40 \times {}_k p_{60}^{H}
+  + 0{,}60 \times {}_k p_{60}^{F}
+  \label{eq:kpx_uni}
+\end{equation}
+
+\begin{equation}
+  \text{VAP}^{\text{unisexe, portef.}}
+  = \sum_{k=1}^{30} v^k \cdot {}_k p_{60}^{\text{unisexe}}
+  \label{eq:vap_uni}
+\end{equation}
+
+\subsection{Résultats comparatifs}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lccc}
+\toprule
+\textbf{Méthode} & \textbf{VAP} &
+\textbf{Écart vs Homme} & \textbf{Écart vs Femme} \\
+\midrule
+Genrée --- Homme          & 8{,}3698\texteuro{}  & ---               & $-2{,}9404$\texteuro{} \\
+Genrée --- Femme          & 11{,}3102\texteuro{} & $+2{,}9404$\texteuro{} & --- \\
+Unisexe Total (HMD)       & 10{,}1708\texteuro{} & $+1{,}8010$\texteuro{} & $-1{,}1394$\texteuro{} \\
+\textbf{Unisexe Pondéré (40H/60F)} &
+\textbf{10{,}1341\texteuro{}} & \textbf{$+1{,}7643$\texteuro{}} &
+\textbf{$-1{,}1761$\texteuro{}} \\
+\bottomrule
+\end{tabular}
+\caption{Comparaison des VAP selon la méthode de tarification —
+Cohorte 1955, Pays-Bas}
+\label{tab:vap_compare}
+\end{table}
+
+\subsection{Analyse du transfert de risque}
+
+La tarification unisexe crée mécaniquement un transfert entre
+genres. Avec la prime de 10{,}13\texteuro{}, les hommes paient
+environ $+21\%$ de plus que leur coût actuariel réel, tandis que
+les femmes bénéficient d'une réduction d'environ $10\%$. C'est le
+prix de la contrainte légale : l'assureur mutualisé perd en
+précision tarifaire mais respecte l'égalité de traitement imposée
+par l'arrêt Test-Achats.
+
+L'écart entre les deux méthodes unisexes (Total HMD vs pondérée
+portefeuille) est de seulement 0{,}36\%. On préfèrera toutefois
+la méthode pondérée, puisqu'elle est calibrée sur la structure
+réelle du portefeuille (60F/40H) plutôt que sur la distribution
+nationale de HMD\@. La prime doit être fixée \textbf{au moins}
+à 10{,}1341\texteuro{} pour garantir l'équilibre actuariel du
+contrat.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{extracted_graphs/img_007}
+\caption{Comparaison des VAP selon la méthode de tarification :
+genrée Homme (bleu), genrée Femme (rouge), Unisexe Total HMD (gris),
+Unisexe Pondéré 40H/60F (violet). Les lignes pointillées indiquent
+les VAP genrées de référence.}
+\label{fig:q8_barplot}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{extracted_graphs/img_008}
+\caption{Contributions actualisées $v^k \cdot {}_k p_{60}$ pour
+toutes les méthodes de tarification — Hommes genré (bleu), Femmes
+genré (rouge), Unisexe Total (gris), Unisexe Pondéré (violet).
+Les courbes unisexes se superposent quasi parfaitement, confirmant
+l'équivalence des deux approches.}
+\label{fig:q8_contributions}
+\end{figure}
+
+%------------------------------------------------------------
+% SYNTHESE ET CONCLUSION
+%------------------------------------------------------------
+\section{Synthèse et Conclusion}
+
+\subsection{Tableau de synthèse}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lc}
+\toprule
+\textbf{Élément} & \textbf{Valeur} \\
+\midrule
+VAP genrée --- Homme              & 8{,}3698\texteuro{} \\
+VAP genrée --- Femme              & 11{,}3102\texteuro{} \\
+VAP unisexe --- Série Total HMD   & 10{,}1708\texteuro{} \\
+VAP unisexe --- Portefeuille (40H/60F) & 10{,}1341\texteuro{} \\
+Taux d'intérêt technique          & $i = 1{,}5\%$ \\
+Durée du contrat                  & 30 ans (2015--2045) \\
+Âge à la souscription             & 60 ans \\
+Dérive $\hat{d}$ (Hommes)         & $-1{,}7566$ \\
+Dérive $\hat{d}$ (Femmes)         & $-1{,}4815$ \\
+\bottomrule
+\end{tabular}
+\caption{Tableau de synthèse des résultats}
+\label{tab:synthese}
+\end{table}
+
+\subsection{Discussion des résultats}
+
+Le premier résultat marquant de ce projet est l'écart de mortalité
+entre genres : la VAP féminine (11{,}31\texteuro{}) dépasse de
+35\% la VAP masculine (8{,}37\texteuro{}). Pour un assureur, cela
+signifie qu'un tarif genré entraînerait des primes très différentes
+selon le sexe de l'assuré.
+
+La projection Lee-Carter confirme que cette mortalité va continuer
+à baisser. La dérive négative de $\kappa_t$ est plus forte pour les
+hommes ($\hat{d} = -1{,}7566$) que pour les femmes
+($\hat{d} = -1{,}4815$), ce qui traduit un rattrapage progressif
+des hommes. Un assureur qui utiliserait des tables statiques
+sous-estimerait donc ses engagements à long terme.
+
+Sur le plan réglementaire, l'arrêt Test-Achats \citep{cjue2011}
+interdit depuis 2012 de différencier les primes selon le genre.
+La prime unisexe qui en résulte crée un transfert implicite des
+hommes vers les femmes ($+21\%$ et $-10\%$ respectivement par
+rapport à leur coût actuariel réel). Entre les deux méthodes
+unisexes testées, on recommande la pondération 40H/60F plutôt
+que la série Total HMD~: l'écart est certes minime (0{,}36\%),
+mais la méthode pondérée reste plus cohérente avec la composition
+réelle du portefeuille.
+
+\subsection{Limites et perspectives}
+
+Le modèle de Lee-Carter a l'avantage d'être simple à mettre en
+œuvre et bien documenté, mais il présente des limites connues. D'abord, l'hypothèse d'homoscédasticité
+des résidus $\varepsilon_{x,t}$ est rarement vérifiée en pratique :
+la variabilité des taux de mortalité n'est pas constante sur tous
+les âges. Ensuite, le modèle ignore l'\textbf{effet cohorte}~: deux
+personnes du même âge mais nées à des époques différentes peuvent
+avoir des trajectoires de mortalité très distinctes, ce que
+Lee-Carter ne capte pas. 
+
+Des extensions du modèle, telles que le modèle APC (disponible dans le package \texttt{StMoMo} \citep{villegas2018}), pourraient permettre de corriger une partie de ces limitations.
+
+%------------------------------------------------------------
+% REFERENCES
+%------------------------------------------------------------
+\newpage
+\bibliography{references}
+
+\end{document}
